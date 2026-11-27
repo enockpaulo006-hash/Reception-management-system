@@ -854,21 +854,22 @@ def service_new(request):
     )
 
 
+
 @owner_required
 def service_edit(request, pk):
-    """Allow the owner to edit a service and its price."""
     service = get_object_or_404(Service, pk=pk)
 
     if request.method == "POST":
+        # Capture original values BEFORE form validation.
+        old_name = service.name
+        old_kind = service.kind
+        old_price = service.price
+        old_active = service.active
+
         form = ServiceForm(request.POST, instance=service)
 
         if form.is_valid():
             with transaction.atomic():
-                old_name = service.name
-                old_kind = service.kind
-                old_price = service.price
-                old_active = service.active
-
                 updated_service = form.save()
 
                 changes = []
@@ -922,7 +923,7 @@ def service_edit(request, pk):
             "service": service,
         },
     )
-
+    
 
 @owner_required
 @require_POST
