@@ -1,0 +1,95 @@
+
+{% extends "reception/base.html" %}
+
+{% block title %}Services & Prices — {{ CLINIC_NAME }}{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumbs">
+            Administration <span>›</span> Services & Prices
+        </div>
+        <h1>Services & Prices</h1>
+        <p class="page-subtitle">
+            Manage consultation services and laboratory test prices.
+        </p>
+    </div>
+
+    <a class="button" href="{% url 'service_new' %}">
+        + Add new service
+    </a>
+</div>
+
+<section class="panel">
+    <div class="panel-body flush">
+        <table>
+            <thead>
+                <tr>
+                    <th>Service name</th>
+                    <th>Category</th>
+                    <th>Price (TZS)</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for service in services %}
+                    <tr>
+                        <td><strong>{{ service.name }}</strong></td>
+
+                        <td>
+                            {% if service.kind == "CONSULT" %}
+                                Consultation
+                            {% else %}
+                                Laboratory test
+                            {% endif %}
+                        </td>
+
+                        <td>{{ service.price|floatformat:0 }}</td>
+
+                        <td>
+                            {% if service.active %}
+                                <span class="badge good">Active</span>
+                            {% else %}
+                                <span class="badge warning">Inactive</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            <a href="{% url 'service_edit' service.pk %}">
+                                Edit
+                            </a>
+
+                            <form
+                                method="post"
+                                action="{% url 'service_toggle' service.pk %}"
+                                style="display:inline"
+                                onsubmit="return confirm('Are you sure you want to change this service status?');"
+                            >
+                                {% csrf_token %}
+
+                                <button class="button-secondary" type="submit">
+                                    {% if service.active %}
+                                        Deactivate
+                                    {% else %}
+                                        Activate
+                                    {% endif %}
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" class="empty">
+                            No services found.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% endblock %}
