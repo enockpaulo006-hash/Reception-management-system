@@ -12,7 +12,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
-from .models import Patient, Visit
+from .models import Patient, Visit, Service
 
 
 class TanzanianPhoneField(forms.CharField):
@@ -122,6 +122,69 @@ class PatientEditForm(forms.Form):
     first_name = forms.CharField(max_length=60, label="First name")
     second_name = forms.CharField(max_length=60, label="Last name")
     phone = TanzanianPhoneField(label="Phone")
+
+
+class ServiceForm(forms.ModelForm):
+    """
+    Form used by the owner to add or update clinic services.
+
+    This form does not itself grant permission. Owner-only access
+    will be enforced in the views.
+    """
+
+    class Meta:
+        model = Service
+        fields = ("name", "kind", "price", "active")
+        labels = {
+            "name": "Service name",
+            "kind": "Service category",
+            "price": "Price (TZS)",
+            "active": "Active",
+        }
+        widgets = {
+            "name": forms.TextInput(
+                attrs={
+                    "placeholder": "Enter service name",
+                    "autocomplete": "off",
+                    "maxlength": "100",
+                }
+            ),
+            "kind": forms.Select(),
+            "price": forms.NumberInput(
+                attrs={
+                    "min": "0",
+                    "step": "1",
+                    "inputmode": "numeric",
+                    "placeholder": "Enter price in TZS",
+                }
+            ),
+        }
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+
+        if not name:
+            raise ValidationError("Enter a service name.")
+
+        duplicate = Service.objects.filter(name__iexact=name)
+
+        if self.instance and self.instance.pk:
+            duplicate = duplicate.exclude(pk=self.instance.pk)
+
+        if duplicate.exists():
+            raise ValidationError(
+                "A service with this name already exists."
+            )
+
+        return name
+
+    def clean_price(self):
+        price = self.cleaned_data["price"]
+
+        if price < 0:
+            raise ValidationError("Price cannot be negative.")
+
+        return price
 
 
 class ClinicAuthenticationForm(AuthenticationForm):
