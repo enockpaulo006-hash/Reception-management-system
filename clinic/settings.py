@@ -241,4 +241,4 @@ SESSION_SAVE_EVERY_REQUEST = True
 # 15. APPLICATION OPTIONS
 # =========================================================
 
-SHOW_AUDIT_LOG = False
+SHOW_AUDIT_LOG = True
