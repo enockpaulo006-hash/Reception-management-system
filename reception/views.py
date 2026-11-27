@@ -23,7 +23,10 @@ from .forms import (
     ReceptionistCreationForm,
     SetupForm,
     UserPasswordResetForm,
-    PatientEditForm, PatientForm, VisitAgeForm,
+    PatientEditForm,
+    PatientForm,
+    VisitAgeForm,
+    ServiceForm,
 )
 from .models import AuditLog, ClinicSettings, DayClose, Patient, Payment, Service, Visit
 from .reporting import report_data
@@ -799,3 +802,158 @@ def audit_log(request):
             "selected_action": selected_action,
         },
     )
+
+@owner_required
+def service_list(request):
+    """Display all clinic services and their current prices."""
+    services = Service.objects.all().order_by("kind", "name")
+
+    return render(
+        request,
+        "reception/service_list.html",
+        {
+            "services": services,
+        },
+    )
+
+
+@owner_required
+def service_new(request):
+    """Allow the owner to add a consultation service or test."""
+    if request.method == "POST":
+        form = ServiceForm(request.POST)
+
+        if form.is_valid():
+            with transaction.atomic():
+                service = form.save()
+
+                log(
+                    request.user,
+                    "SERVICE_CREATE",
+                    f"Created {service.name} ({service.kind}) "
+                    f"at TZS {service.price:,}",
+                )
+
+            messages.success(
+                request,
+                f"{service.name} was added successfully.",
+            )
+            return redirect("service_list")
+
+    else:
+        form = ServiceForm()
+
+    return render(
+        request,
+        "reception/service_form.html",
+        {
+            "form": form,
+            "heading": "Add new service",
+            "submit_label": "Add service",
+        },
+    )
+
+
+@owner_required
+def service_edit(request, pk):
+    """Allow the owner to edit a service and its price."""
+    service = get_object_or_404(Service, pk=pk)
+
+    if request.method == "POST":
+        form = ServiceForm(request.POST, instance=service)
+
+        if form.is_valid():
+            with transaction.atomic():
+                old_name = service.name
+                old_kind = service.kind
+                old_price = service.price
+                old_active = service.active
+
+                updated_service = form.save()
+
+                changes = []
+
+                if old_name != updated_service.name:
+                    changes.append(
+                        f"name: {old_name} -> {updated_service.name}"
+                    )
+
+                if old_kind != updated_service.kind:
+                    changes.append(
+                        f"category: {old_kind} -> {updated_service.kind}"
+                    )
+
+                if old_price != updated_service.price:
+                    changes.append(
+                        f"price: TZS {old_price:,} -> "
+                        f"TZS {updated_service.price:,}"
+                    )
+
+                if old_active != updated_service.active:
+                    changes.append(
+                        f"status: "
+                        f"{'active' if old_active else 'inactive'} -> "
+                        f"{'active' if updated_service.active else 'inactive'}"
+                    )
+
+                if changes:
+                    log(
+                        request.user,
+                        "SERVICE_UPDATE",
+                        f"{updated_service.name}: " + "; ".join(changes),
+                    )
+
+            messages.success(
+                request,
+                f"{updated_service.name} was updated successfully.",
+            )
+            return redirect("service_list")
+
+    else:
+        form = ServiceForm(instance=service)
+
+    return render(
+        request,
+        "reception/service_form.html",
+        {
+            "form": form,
+            "heading": f"Edit service: {service.name}",
+            "submit_label": "Save changes",
+            "service": service,
+        },
+    )
+
+
+@owner_required
+@require_POST
+def service_toggle(request, pk):
+    """Activate or deactivate a service without deleting its history."""
+    with transaction.atomic():
+        service = get_object_or_404(
+            Service.objects.select_for_update(),
+            pk=pk,
+        )
+
+        service.active = not service.active
+        service.save(update_fields=["active"])
+
+        action = (
+            "SERVICE_ACTIVATE"
+            if service.active
+            else "SERVICE_DEACTIVATE"
+        )
+
+        log(
+            request.user,
+            action,
+            f"{service.name} is now "
+            f"{'active' if service.active else 'inactive'}.",
+        )
+
+    messages.success(
+        request,
+        f"{service.name} is now "
+        f"{'active' if service.active else 'inactive'}.",
+    )
+
+    return redirect("service_list")
