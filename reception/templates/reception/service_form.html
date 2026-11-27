@@ -1,0 +1,80 @@
+
+{% extends "reception/base.html" %}
+
+{% block title %}{{ heading }} — {{ CLINIC_NAME }}{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+    <div>
+        <div class="breadcrumbs">
+            Administration <span>›</span>
+            <a href="{% url 'service_list' %}">Services & Prices</a>
+            <span>›</span> {{ heading }}
+        </div>
+
+        <h1>{{ heading }}</h1>
+
+        <p class="page-subtitle">
+            Add a new service or update its details and price.
+        </p>
+    </div>
+</div>
+
+<section class="panel form-panel">
+    <div class="panel-body">
+
+        <form method="post">
+            {% csrf_token %}
+
+            {% for field in form %}
+                <div style="margin-bottom: 18px;">
+
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+
+                    {{ field }}
+
+                    {% for error in field.errors %}
+                        <div class="field-error">
+                            {{ error }}
+                        </div>
+                    {% endfor %}
+
+                    {% if field.help_text %}
+                        <div class="page-subtitle">
+                            {{ field.help_text }}
+                        </div>
+                    {% endif %}
+
+                </div>
+            {% endfor %}
+
+            {% if form.non_field_errors %}
+                {% for error in form.non_field_errors %}
+                    <div class="field-error">
+                        {{ error }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+
+            <div class="form-actions">
+                <button type="submit">
+                    {{ submit_label|default:"Save service" }}
+                </button>
+
+                <a
+                    href="{% url 'service_list' %}"
+                    class="button-secondary"
+                >
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+
+    </div>
+</section>
+
+{% endblock %}
