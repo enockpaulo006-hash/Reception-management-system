@@ -70,7 +70,7 @@
                     </a>
 
                     <a
-                        class="nav-sub {% if request.resolver_match.url_name == 'user_list' or request.resolver_match.url_name == 'user_new' or request.resolver_match.url_name == 'user_password_reset' %}active{% endif %}"
+                        class="nav-sub {% if request.resolver_match.url_name == 'user_list' or request.resolver_match.url_name == 'user_new' or request.resolver_match.url_name == 'user_password_reset' or request.resolver_match.url_name == 'user_toggle' %}active{% endif %}"
                         href="{% url 'user_list' %}"
                     >
                         Users
@@ -81,6 +81,13 @@
                         href="{% url 'service_list' %}"
                     >
                         Services & Prices
+                    </a>
+
+                    <a
+                        class="nav-sub {% if request.resolver_match.url_name == 'audit_log' %}active{% endif %}"
+                        href="{% url 'audit_log' %}"
+                    >
+                        Audit Log
                     </a>
                 {% endif %}
 
