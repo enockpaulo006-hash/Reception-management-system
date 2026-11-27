@@ -5,7 +5,8 @@ from django.core.management.base import BaseCommand
 from reception.models import Service
 
 
-# The only approved active services and their prices in TZS.
+# Default services used only when they do not already exist.
+# Owner-managed services and prices must never be overwritten.
 SERVICES = [
     ("Consultation fees", "CONSULT", 1000),
     ("Blood slide (BS)", "TEST", 1000),
@@ -33,94 +34,44 @@ SERVICES = [
 
 class Command(BaseCommand):
     help = (
-        "Synchronize active clinic services with the approved service list."
+        "Create missing default clinic services without "
+        "overwriting owner-managed services."
     )
 
     def handle(self, *args, **options):
-        # Ensure the required user groups exist.
         Group.objects.get_or_create(name="Owner")
         Group.objects.get_or_create(name="Receptionist")
 
         created_count = 0
-        updated_count = 0
-        deactivated_count = 0
+        existing_count = 0
 
-        # Create missing services and correct existing approved services.
         for name, kind, price in SERVICES:
-            matches = Service.objects.filter(
+            service = Service.objects.filter(
                 name__iexact=name
-            ).order_by("id")
+            ).first()
 
-            service = matches.first()
-
-            if service is None:
-                Service.objects.create(
-                    name=name,
-                    kind=kind,
-                    price=price,
-                    active=True,
-                )
-                created_count += 1
+            if service is not None:
+                # Preserve all existing owner-managed values.
+                existing_count += 1
                 continue
 
-            changed = (
-                service.name != name
-                or service.kind != kind
-                or service.price != price
-                or not service.active
+            Service.objects.create(
+                name=name,
+                kind=kind,
+                price=price,
+                active=True,
             )
-
-            if changed:
-                service.name = name
-                service.kind = kind
-                service.price = price
-                service.active = True
-                service.save(
-                    update_fields=[
-                        "name",
-                        "kind",
-                        "price",
-                        "active",
-                    ]
-                )
-                updated_count += 1
-
-            # Deactivate duplicate records with the same approved name.
-            for duplicate in matches.exclude(pk=service.pk):
-                if duplicate.active:
-                    duplicate.active = False
-                    duplicate.save(update_fields=["active"])
-                    deactivated_count += 1
-
-        # Deactivate every other service.
-        # Historical records are preserved; nothing is deleted.
-        approved_names = {
-            name.casefold() for name, _, _ in SERVICES
-        }
-
-        for service in Service.objects.filter(active=True):
-            if service.name.casefold() not in approved_names:
-                service.active = False
-                service.save(update_fields=["active"])
-                deactivated_count += 1
+            created_count += 1
 
         active_count = Service.objects.filter(active=True).count()
+        total_count = Service.objects.count()
 
         self.stdout.write(
             self.style.SUCCESS(
-                "Service synchronization complete. "
+                "Service initialization complete. "
                 f"Created: {created_count}; "
-                f"updated: {updated_count}; "
-                f"deactivated: {deactivated_count}; "
-                f"active services: {active_count}."
+                f"existing preserved: {existing_count}; "
+                f"active services: {active_count}; "
+                f"total services: {total_count}."
             )
         )
-
-        if active_count != len(SERVICES):
-            self.stdout.write(
-                self.style.WARNING(
-                    f"Expected {len(SERVICES)} active services, "
-                    f"but found {active_count}. "
-                    "Check for duplicate service records."
-                )
-            )
