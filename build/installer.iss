@@ -1,5 +1,6 @@
-﻿#define AppName "Clinic Reception"
-#define AppVersion "1.0.0"
+﻿
+#define AppName "Clinic Reception"
+#define AppVersion "1.0.1"
 #define AppPublisher "Clinic Reception"
 #define AppExeName "ClinicReception.exe"
 
@@ -27,25 +28,39 @@ Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription
 Source: "..\dist\ClinicReception\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Dirs]
-; Keep clinic data and backups even when the application is uninstalled.
+; Preserve clinic data and backups after uninstall.
 Name: "{commonappdata}\ClinicReception"; Flags: uninsneveruninstall
 Name: "{commonappdata}\ClinicReception\data"; Flags: uninsneveruninstall
 Name: "{commonappdata}\ClinicReception\backup"; Flags: uninsneveruninstall
+Name: "{commonappdata}\ClinicReception\logs"; Flags: uninsneveruninstall
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\_internal\app.ico"; IconIndex: 0
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; IconFilename: "{app}\_internal\app.ico"; IconIndex: 0; Tasks: desktopicon
 
-[Run]
-; The packaged launcher performs the backup when invoked with --backup.
-Filename: "schtasks.exe"; Parameters: "/Create /F /SC DAILY /ST 20:00 /TN ""ClinicReception Daily Backup"" /TR """"{app}\{#AppExeName}"" --backup"""; Flags: runhidden
-
-[UninstallRun]
-Filename: "schtasks.exe"; Parameters: "/Delete /F /TN ""ClinicReception Daily Backup"""; Flags: runhidden
-
 [Code]
-function InitializeSetup(): Boolean;
+procedure RemoveOldBackupTask;
+var
+  ResultCode: Integer;
 begin
-  Result := True;
+  Exec(
+    ExpandConstant('{sys}\schtasks.exe'),
+    '/Delete /F /TN "ClinicReception Daily Backup"',
+    '',
+    SW_HIDE,
+    ewWaitUntilTerminated,
+    ResultCode
+  );
 end;
 
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    RemoveOldBackupTask;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+    RemoveOldBackupTask;
+end;
